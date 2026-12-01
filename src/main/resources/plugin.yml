@@ -6,9 +6,8 @@ author: lenscape
 description: Simple player mail/parcel plugin
 commands:
   mail:
-    description: Почта — отправка предметов другим игрокам
-    usage: /mail | /mail send <игрок> [кол-во]
-    aliases: [posylka, parcel]
+    description: Почта — просмотр и отправка посылок
+    usage: /mail [box|open] | /mail send <игрок> [кол-во]
 permissions:
   mail.use:
     description: Use /mail
