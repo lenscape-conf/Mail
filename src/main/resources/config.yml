@@ -2,6 +2,7 @@ max-mailbox-size: 100
 notify-on-join: true
 
 messages:
+  no-permission: "&#FF7F8FУ тебя нет права на это действие."
   only-players: "&#FF7F8FТолько для игроков."
   usage-send: "&#FF7F8FИспользование: /mail send <игрок> [количество]"
   player-never-joined: "&#FF7F8FТакой игрок никогда не заходил на сервер."

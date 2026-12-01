@@ -222,6 +222,11 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             return true;
         }
 
+        if (!player.hasPermission("mail.use")) {
+            send(player, "no-permission", "&#FF7F8FУ тебя нет права на это действие.");
+            return true;
+        }
+
         if (args.length == 0 || args[0].equalsIgnoreCase("open") || args[0].equalsIgnoreCase("box")) {
             openMailbox(player, 0);
             return true;
@@ -464,12 +469,22 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         if (!(holder instanceof MailHolder mailHolder)) {
             return;
         }
-        event.setCancelled(true);
-
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (event.getClickedInventory() == null || !(event.getClickedInventory().getHolder() instanceof MailHolder)) {
+        Inventory clicked = event.getClickedInventory();
+        boolean topClick = clicked != null && clicked.getHolder() instanceof MailHolder;
+        // Prevent moving items into the mail GUI.
+        if (event.getAction() == org.bukkit.event.inventory.InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+            event.setCancelled(true);
+            if (!topClick) return;
+        } else if (topClick) {
+            event.setCancelled(true);
+        } else {
+            // Bottom inventory: allow normal interactions, but block collect-to-cursor into top GUI.
+            if (event.getAction() == org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR) {
+                event.setCancelled(true);
+            }
             return;
         }
 
@@ -560,6 +575,18 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
                 "remaining", String.valueOf(remainingAmount)
         ));
         openMailboxLater(player, mailHolder.page());
+    }
+
+    @EventHandler
+    public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof MailHolder) {
+            for (int raw : event.getRawSlots()) {
+                if (raw < event.getView().getTopInventory().getSize()) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
     }
 
     @EventHandler
