@@ -81,7 +81,24 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         if (raw == null || raw.isEmpty()) {
             return "";
         }
-        return ChatColor.translateAlternateColorCodes('&', raw);
+        return colorize(raw);
+    }
+
+    private String colorize(String input) {
+        if (input == null || input.isEmpty()) return "";
+        // Support &#RRGGBB hex format
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("&#([A-Fa-f0-9]{6})").matcher(input);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String hex = m.group(1);
+            StringBuilder repl = new StringBuilder("§x");
+            for (char c : hex.toCharArray()) {
+                repl.append('§').append(c);
+            }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(repl.toString()));
+        }
+        m.appendTail(sb);
+        return ChatColor.translateAlternateColorCodes('&', sb.toString());
     }
 
     private String msg(String key, String def, Map<String, String> placeholders) {
