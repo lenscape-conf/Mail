@@ -329,14 +329,50 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         return null;
     }
 
+    private final Map<String, String> ruNames = new HashMap<>();
+    private boolean ruNamesLoaded = false;
+
+    private void loadRuNames() {
+        if (ruNamesLoaded) return;
+        ruNamesLoaded = true;
+        try (java.io.InputStream in = getResource("ru_ru.json")) {
+            if (in == null) return;
+            String json = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"([^\"]+)\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"").matcher(json);
+            while (m.find()) {
+                String key = m.group(1);
+                String val = m.group(2).replace("\\n", "\n").replace("\\\"", "\"").replace("\\\\", "\\");
+                ruNames.put(key, val);
+            }
+            getLogger().info("Loaded " + ruNames.size() + " ru_ru translations");
+        } catch (Exception e) {
+            getLogger().warning("Failed to load ru_ru.json: " + e.getMessage());
+        }
+    }
+
     private String itemDisplayName(ItemStack itemStack) {
         ItemMeta meta = itemStack.getItemMeta();
         if (meta != null && meta.hasDisplayName()) {
             return meta.getDisplayName();
         }
-        String material = itemStack.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        loadRuNames();
+        Material mat = itemStack.getType();
+        String key = mat.translationKey(); // e.g. item.minecraft.diamond or block.minecraft.stone
+        String translated = ruNames.get(key);
+        if (translated != null && !translated.isEmpty()) {
+            return translated;
+        }
+        // fallback: try alternate namespace form
+        String alt = key;
+        if (key.startsWith("item.minecraft.")) alt = "block.minecraft." + key.substring("item.minecraft.".length());
+        else if (key.startsWith("block.minecraft.")) alt = "item.minecraft." + key.substring("block.minecraft.".length());
+        translated = ruNames.get(alt);
+        if (translated != null && !translated.isEmpty()) {
+            return translated;
+        }
+        String material = mat.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         if (material.isEmpty()) {
-            return itemStack.getType().name();
+            return mat.name();
         }
         return Character.toUpperCase(material.charAt(0)) + material.substring(1);
     }
