@@ -76,6 +76,35 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         notifyOnJoin = getConfig().getBoolean("notify-on-join", true);
     }
 
+    private String msg(String key, String def) {
+        String raw = getConfig().getString("messages." + key, def);
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        return ChatColor.translateAlternateColorCodes('&', raw);
+    }
+
+    private String msg(String key, String def, Map<String, String> placeholders) {
+        String out = msg(key, def);
+        if (out.isEmpty() || placeholders == null || placeholders.isEmpty()) {
+            return out;
+        }
+        for (Map.Entry<String, String> e : placeholders.entrySet()) {
+            out = out.replace("%" + e.getKey() + "%", e.getValue());
+        }
+        return out;
+    }
+
+    private void send(CommandSender sender, String key, String def) {
+        String m = msg(key, def);
+        if (!m.isEmpty()) sender.sendMessage(m);
+    }
+
+    private void send(CommandSender sender, String key, String def, Map<String, String> placeholders) {
+        String m = msg(key, def, placeholders);
+        if (!m.isEmpty()) sender.sendMessage(m);
+    }
+
     private File fileFor(UUID uuid) {
         return new File(dataFolder, uuid.toString() + ".yml");
     }
@@ -172,11 +201,11 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Только для игроков.");
+            send(sender, "only-players", "Только для игроков.");
             return true;
         }
 
-        if (args.length == 0 || args[0].equalsIgnoreCase("open")) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("open") || args[0].equalsIgnoreCase("box")) {
             openMailbox(player, 0);
             return true;
         }
@@ -186,31 +215,31 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             return true;
         }
 
-        player.sendMessage(ChatColor.YELLOW + "/mail — открыть посылки | /mail send <игрок> [кол-во] — отправить предмет из руки");
+        send(player, "help", "&e/mail — открыть посылки | /mail send <игрок> [кол-во] — отправить предмет из руки");
         return true;
     }
 
     private void handleSend(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Использование: /mail send <игрок> [количество]");
+            send(player, "usage-send", "&cИспользование: /mail send <игрок> [количество]");
             return;
         }
 
         String targetName = args[1];
         OfflinePlayer target = resolveOfflinePlayer(targetName);
         if (target == null || target.getUniqueId() == null || (!target.hasPlayedBefore() && !target.isOnline())) {
-            player.sendMessage(ChatColor.RED + "Такой игрок никогда не заходил на сервер.");
+            send(player, "player-never-joined", "&cТакой игрок никогда не заходил на сервер.");
             return;
         }
 
         if (target.getUniqueId().equals(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "Нельзя отправить посылку самому себе.");
+            send(player, "cannot-send-self", "&cНельзя отправить посылку самому себе.");
             return;
         }
 
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand.getType() == Material.AIR || hand.getAmount() <= 0) {
-            player.sendMessage(ChatColor.RED + "Держи предмет в руке, который хочешь отправить.");
+            send(player, "hold-item", "&cДержи предмет в руке, который хочешь отправить.");
             return;
         }
 
@@ -219,11 +248,11 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             try {
                 amount = Integer.parseInt(args[2]);
             } catch (NumberFormatException ex) {
-                player.sendMessage(ChatColor.RED + "Неверное количество.");
+                send(player, "invalid-amount", "&cНеверное количество.");
                 return;
             }
             if (amount <= 0 || amount > hand.getAmount()) {
-                player.sendMessage(ChatColor.RED + "Количество должно быть от 1 до " + hand.getAmount() + ".");
+                send(player, "amount-range", "&cКоличество должно быть от 1 до %max%.", Map.of("max", String.valueOf(hand.getAmount())));
                 return;
             }
         }
@@ -236,12 +265,12 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             newCount = addEntry(target.getUniqueId(), player.getName(), toSend);
         } catch (IOException ex) {
             getLogger().warning("Не удалось сохранить почту для " + target.getUniqueId() + ": " + ex.getMessage());
-            player.sendMessage(ChatColor.RED + "Не удалось отправить посылку: ошибка сохранения. Попробуй позже.");
+            send(player, "save-error-send", "&cНе удалось отправить посылку: ошибка сохранения. Попробуй позже.");
             return;
         }
 
         if (newCount == -1) {
-            player.sendMessage(ChatColor.RED + "Почтовый ящик игрока переполнен, попробуй позже.");
+            send(player, "mailbox-full", "&cПочтовый ящик игрока переполнен, попробуй позже.");
             return;
         }
 
@@ -254,10 +283,16 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         }
 
         String targetDisplay = target.getName() != null ? target.getName() : targetName;
-        player.sendMessage(ChatColor.GREEN + "Отправлено " + amount + "x " + itemDisplayName(toSend) + " игроку " + targetDisplay + ".");
+        send(player, "sent", "&aОтправлено %amount%x %item% игроку %player%.", Map.of(
+                "amount", String.valueOf(amount),
+                "item", itemDisplayName(toSend),
+                "player", targetDisplay
+        ));
 
         if (target.isOnline() && target.getPlayer() != null) {
-            target.getPlayer().sendMessage(ChatColor.GREEN + "Тебе пришла посылка от " + player.getName() + "! Забрать: /mail");
+            send(target.getPlayer(), "received", "&aТебе пришла посылка от %sender%! Забрать: /mail box", Map.of(
+                    "sender", player.getName()
+            ));
         }
     }
 
@@ -295,7 +330,10 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
 
         Inventory inventory = Bukkit.createInventory(new MailHolder(player.getUniqueId(), safePage), GUI_SIZE,
-                ChatColor.DARK_BLUE + "Почта (" + (safePage + 1) + "/" + totalPages + ")");
+                msg("gui-title", "&1Почта (%page%/%pages%)", Map.of(
+                        "page", String.valueOf(safePage + 1),
+                        "pages", String.valueOf(totalPages)
+                )));
 
         int start = safePage * PAGE_SIZE;
         int end = Math.min(start + PAGE_SIZE, keys.size());
@@ -312,10 +350,10 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             if (meta != null) {
                 List<String> lore = new ArrayList<>();
                 lore.add(" ");
-                lore.add(ChatColor.GRAY + "От: " + ChatColor.WHITE + entry.sender());
-                lore.add(ChatColor.GRAY + "Дата: " + ChatColor.WHITE + dateFormat.format(Instant.ofEpochMilli(entry.time())));
+                lore.add(msg("gui-from", "&7От: &f%sender%", Map.of("sender", entry.sender())));
+                lore.add(msg("gui-date", "&7Дата: &f%date%", Map.of("date", dateFormat.format(Instant.ofEpochMilli(entry.time())))));
                 lore.add(" ");
-                lore.add(ChatColor.YELLOW + "Нажмите, чтобы забрать");
+                lore.add(msg("gui-take", "&eНажмите, чтобы забрать"));
                 meta.setLore(lore);
                 display.setItemMeta(meta);
             }
@@ -328,11 +366,11 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         }
 
         if (safePage > 0) {
-            inventory.setItem(PREV_SLOT, navItem(Material.ARROW, ChatColor.YELLOW + "Предыдущая страница"));
+            inventory.setItem(PREV_SLOT, navItem(Material.ARROW, msg("gui-prev", "&eПредыдущая страница")));
         }
-        inventory.setItem(INFO_SLOT, navItem(Material.PAPER, ChatColor.GOLD + "Посылок: " + keys.size()));
+        inventory.setItem(INFO_SLOT, navItem(Material.PAPER, msg("gui-info", "&6Посылок: %count%", Map.of("count", String.valueOf(keys.size())))));
         if (safePage < totalPages - 1) {
-            inventory.setItem(NEXT_SLOT, navItem(Material.ARROW, ChatColor.YELLOW + "Следующая страница"));
+            inventory.setItem(NEXT_SLOT, navItem(Material.ARROW, msg("gui-next", "&eСледующая страница")));
         }
 
         fillEmpty(inventory);
@@ -421,10 +459,10 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
                 // Attempt rollback: remove the granted item from inventory.
                 player.getInventory().removeItem(toGive);
                 getLogger().warning("Не удалось сохранить почту для " + player.getUniqueId() + ": " + ex.getMessage());
-                player.sendMessage(ChatColor.RED + "Не удалось забрать посылку: ошибка сохранения. Попробуй ещё раз.");
+                send(player, "save-error-claim", "&cНе удалось забрать посылку: ошибка сохранения. Попробуй ещё раз.");
                 return;
             }
-            player.sendMessage(ChatColor.GREEN + "Забрано: " + itemDisplayName(toGive));
+            send(player, "claimed", "&aЗабрано: %item%", Map.of("item", itemDisplayName(toGive)));
             openMailbox(player, mailHolder.page());
             return;
         }
@@ -435,7 +473,7 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         }
         int taken = toGive.getAmount() - remainingAmount;
         if (taken <= 0) {
-            player.sendMessage(ChatColor.RED + "В инвентаре нет места.");
+            send(player, "inventory-full", "&cВ инвентаре нет места.");
             return;
         }
 
@@ -449,13 +487,17 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
             takenStack.setAmount(taken);
             player.getInventory().removeItem(takenStack);
             getLogger().warning("Не удалось сохранить почту для " + player.getUniqueId() + ": " + ex.getMessage());
-            player.sendMessage(ChatColor.RED + "Не удалось забрать посылку: ошибка сохранения. Попробуй ещё раз.");
+            send(player, "save-error-claim", "&cНе удалось забрать посылку: ошибка сохранения. Попробуй ещё раз.");
             return;
         }
 
         ItemStack takenItem = toGive.clone();
         takenItem.setAmount(taken);
-        player.sendMessage(ChatColor.YELLOW + "Забрано частично: " + taken + "x " + itemDisplayName(takenItem) + ". Осталось в почте: " + remainingAmount + ".");
+        send(player, "claimed-partial", "&eЗабрано частично: %amount%x %item%. Осталось в почте: %remaining%.", Map.of(
+                "amount", String.valueOf(taken),
+                "item", itemDisplayName(takenItem),
+                "remaining", String.valueOf(remainingAmount)
+        ));
         openMailbox(player, mailHolder.page());
     }
 
@@ -474,14 +516,14 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         Player player = event.getPlayer();
         int count = countEntries(player.getUniqueId());
         if (count > 0) {
-            player.sendMessage(ChatColor.GREEN + "У тебя " + count + " посылок в почте! Забрать: /mail");
+            send(player, "join-notify", "&aУ тебя %count% посылок в почте! Забрать: /mail box", Map.of("count", String.valueOf(count)));
         }
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(args[0], List.of("send", "open"));
+            return filterPrefix(args[0], List.of("send", "open", "box"));
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
             List<String> names = new ArrayList<>();

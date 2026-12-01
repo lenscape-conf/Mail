@@ -1,2 +1,30 @@
 max-mailbox-size: 100
 notify-on-join: true
+
+messages:
+  prefix: "&a"
+  only-players: "Только для игроков."
+  open-empty: "" # unused, mailbox GUI shows count
+  usage-send: "&cИспользование: /mail send <игрок> [количество]"
+  player-never-joined: "&cТакой игрок никогда не заходил на сервер."
+  cannot-send-self: "&cНельзя отправить посылку самому себе."
+  hold-item: "&cДержи предмет в руке, который хочешь отправить."
+  invalid-amount: "&cНеверное количество."
+  amount-range: "&cКоличество должно быть от 1 до %max%."
+  mailbox-full: "&cПочтовый ящик игрока переполнен, попробуй позже."
+  save-error-send: "&cНе удалось отправить посылку: ошибка сохранения. Попробуй позже."
+  sent: "&aОтправлено %amount%x %item% игроку %player%."
+  received: "&aТебе пришла посылка от %sender%! Забрать: /mail box"
+  help: "&e/mail — открыть посылки | /mail send <игрок> [кол-во] — отправить предмет из руки"
+  gui-title: "&1Почта (%page%/%pages%)"
+  gui-from: "&7От: &f%sender%"
+  gui-date: "&7Дата: &f%date%"
+  gui-take: "&eНажмите, чтобы забрать"
+  gui-prev: "&eПредыдущая страница"
+  gui-next: "&eСледующая страница"
+  gui-info: "&6Посылок: %count%"
+  inventory-full: "&cВ инвентаре нет места."
+  save-error-claim: "&cНе удалось забрать посылку: ошибка сохранения. Попробуй ещё раз."
+  claimed: "&aЗабрано: %item%"
+  claimed-partial: "&eЗабрано частично: %amount%x %item%. Осталось в почте: %remaining%."
+  join-notify: "&aУ тебя %count% посылок в почте! Забрать: /mail box"
