@@ -1,0 +1,15 @@
+name: Mail
+version: '${project.version}'
+main: ru.lenscape.mail.Mail
+api-version: '1.21'
+author: lenscape
+description: Simple player mail/parcel plugin
+commands:
+  mail:
+    description: Почта — отправка предметов другим игрокам
+    usage: /mail | /mail send <игрок> [кол-во]
+    aliases: [posylka, parcel]
+permissions:
+  mail.use:
+    description: Use /mail
+    default: true
