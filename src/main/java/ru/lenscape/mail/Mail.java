@@ -564,9 +564,14 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder() instanceof MailHolder) {
-            openViews.remove(event.getPlayer().getUniqueId());
+        if (!(event.getInventory().getHolder() instanceof MailHolder)) {
+            return;
         }
+        // Ignore close caused by opening another inventory (e.g. mailbox page refresh).
+        if (event.getPlayer().getOpenInventory().getTopInventory().getHolder() instanceof MailHolder) {
+            return;
+        }
+        openViews.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
