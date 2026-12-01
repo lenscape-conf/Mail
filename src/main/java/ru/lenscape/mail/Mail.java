@@ -414,6 +414,14 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         }
     }
 
+    private void openMailboxLater(Player player, int page) {
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (player.isOnline()) {
+                openMailbox(player, page);
+            }
+        });
+    }
+
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         InventoryHolder holder = event.getInventory().getHolder();
@@ -436,14 +444,14 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         }
 
         if (slot == PREV_SLOT && mailHolder.page() > 0) {
-            openMailbox(player, mailHolder.page() - 1);
+            openMailboxLater(player, mailHolder.page() - 1);
             return;
         }
         if (slot == NEXT_SLOT) {
             int total = countEntries(player.getUniqueId());
             int totalPages = Math.max(1, (int) Math.ceil(total / (double) PAGE_SIZE));
             if (mailHolder.page() < totalPages - 1) {
-                openMailbox(player, mailHolder.page() + 1);
+                openMailboxLater(player, mailHolder.page() + 1);
             }
             return;
         }
@@ -460,7 +468,7 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         String key = view.keys().get(slot);
         MailEntry entry = getEntry(player.getUniqueId(), key);
         if (entry == null) {
-            openMailbox(player, mailHolder.page());
+            openMailboxLater(player, mailHolder.page());
             return;
         }
 
@@ -469,7 +477,7 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
         if (leftovers.isEmpty()) {
             try {
                 if (!removeEntry(player.getUniqueId(), key)) {
-                    openMailbox(player, mailHolder.page());
+                    openMailboxLater(player, mailHolder.page());
                     return;
                 }
             } catch (IOException ex) {
@@ -480,7 +488,7 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
                 return;
             }
             send(player, "claimed", "&aЗабрано: %item%", Map.of("item", itemDisplayName(toGive)));
-            openMailbox(player, mailHolder.page());
+            openMailboxLater(player, mailHolder.page());
             return;
         }
 
@@ -515,7 +523,7 @@ public class Mail extends JavaPlugin implements Listener, TabCompleter {
                 "item", itemDisplayName(takenItem),
                 "remaining", String.valueOf(remainingAmount)
         ));
-        openMailbox(player, mailHolder.page());
+        openMailboxLater(player, mailHolder.page());
     }
 
     @EventHandler
